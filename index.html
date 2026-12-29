@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060a13"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Planta Jealsa">
+<meta name="robots" content="noindex,nofollow">
+<title>Gestión de planta · Jealsa</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;height:100%;background:#060a13;color:#e7edf7;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif}
+.w{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(900px 500px at 10% -10%,rgba(59,130,246,.25),transparent 60%),#060a13}
+.c{width:100%;max-width:380px;text-align:center}
+.c img{width:84px;height:84px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+h1{font-size:22px;margin:18px 0 6px}p{color:#9aa7bd;margin:0 0 20px}
+button{width:100%;border:0;border-radius:14px;padding:15px 18px;font:600 16px inherit;font-family:inherit;color:#fff;background:linear-gradient(180deg,#2f9bff,#1a6fd6);box-shadow:0 6px 18px rgba(26,111,214,.4);cursor:pointer}
+button[disabled]{opacity:.6}
+.st{margin-top:16px;font-size:13.5px;color:#9aa7bd;min-height:1.5em}.er{color:#ff7a85}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;width:0;background:#2f9bff;transition:width .3s}
+small{display:block;margin-top:22px;color:#6f7d95;font-size:12px}
+</style></head><body>
+<div class="w"><div class="c">
+ <img src="icon-192.png" alt="">
+ <h1>Gestión de planta</h1>
+ <p>Consulta desde el móvil. Entra con tu cuenta de Jealsa.</p>
+ <button id="go" type="button">Entrar con la cuenta de Jealsa</button>
+ <div class="bar" id="bar" hidden><i id="bi"></i></div>
+ <div class="st" id="st" role="status" aria-live="polite"></div>
+ <small>Solo lectura: desde aquí no se modifica nada. Los datos se leen de la carpeta «00-APP GESTION PLANTA» de SharePoint con tus permisos.</small>
+</div></div>
+<script src="msal-browser.min.js"></script>
+<script>
+var CFG={
+ clientId:'__CLIENT_ID__',
+ tenantId:'jealsa.onmicrosoft.com',
+ driveId:'b!MCrlL7KEykeY_e3mQFW1Rq1n4Q6vRexAlz6v_1YJc_uMfO4Hk2eiS6yHrNALatee',
+ datos:'00-APP GESTION PLANTA/control-produccion-datos.json',
+ semillas:'00-APP GESTION PLANTA/movil/semillas.json',
+ scopes:['User.Read','Files.Read.All']
+};
+var $=function(i){return document.getElementById(i)},st=function(t,er){$('st').textContent=t;$('st').className='st'+(er?' er':'')},pr=function(p){$('bar').hidden=false;$('bi').style.width=Math.round(p*100)+'%'};
+var base=location.origin+location.pathname.replace(/index\.html$/,'');
+var app=new msal.PublicClientApplication({auth:{clientId:CFG.clientId,authority:'https://login.microsoftonline.com/'+CFG.tenantId,redirectUri:base,postLogoutRedirectUri:base},cache:{cacheLocation:'localStorage'}});
+/* Caché en el teléfono (IndexedDB): solo se descarga de nuevo si el archivo ha cambiado en SharePoint */
+function idb(){return new Promise(function(res){try{var r=indexedDB.open('planta-movil',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){res(r.result)};r.onerror=function(){res(null)}}catch(e){res(null)}})}
+function cget(db,k){return new Promise(function(res){if(!db)return res(null);try{var q=db.transaction('f').objectStore('f').get(k);q.onsuccess=function(){res(q.result||null)};q.onerror=function(){res(null)}}catch(e){res(null)}})}
+function cput(db,k,v){return new Promise(function(res){if(!db)return res();try{var t=db.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=res;t.onerror=res}catch(e){res()}})}
+async function tok(acc){try{return(await app.acquireTokenSilent({scopes:CFG.scopes,account:acc})).accessToken}catch(e){await app.acquireTokenRedirect({scopes:CFG.scopes,account:acc});throw new Error('redirigiendo')}}
+async function leer(t,path,db){var u='https://graph.microsoft.com/v1.0/drives/'+CFG.driveId+'/root:/'+path.split('/').map(encodeURIComponent).join('/')+'?$select=id,eTag,size,lastModifiedDateTime,@microsoft.graph.downloadUrl';
+ var r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===404)throw new Error('No encuentro «'+path+'» en SharePoint.');if(r.status===401||r.status===403)throw new Error('Tu cuenta no tiene permiso para leer la carpeta de la app en SharePoint.');if(!r.ok)throw new Error('SharePoint respondió '+r.status);
+ var m=await r.json(),c=await cget(db,path);if(c&&c.eTag===m.eTag)return{txt:c.txt,m:m};
+ var d=await fetch(m['@microsoft.graph.downloadUrl']);if(!d.ok)throw new Error('No se ha podido descargar «'+path+'»');var txt=await d.text();await cput(db,path,{eTag:m.eTag,txt:txt});return{txt:txt,m:m}}
+async function arrancar(acc){$('go').disabled=true;st('Conectando con SharePoint…');pr(.1);
+ try{var t=await tok(acc),db=await idb();
+  st('Leyendo los datos de la fábrica…');pr(.25);var D=await leer(t,CFG.datos,db);pr(.6);
+  st('Preparando la app…');var Sm=await leer(t,CFG.semillas,db);pr(.75);
+  var h=await (await fetch('app.html',{cache:'no-cache'})).text();pr(.9);
+  var sem=JSON.parse(Sm.txt);Object.keys(sem).forEach(function(k){h=h.split(k).join(sem[k])});
+  JSON.parse(D.txt);
+  var when=new Date(D.m.lastModifiedDateTime).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  var head='<script>window.RO_MOVIL=1;try{Element.prototype.requestFullscreen=function(){return Promise.reject(new Error("movil"))}}catch(e){}window.MOVIL_INFO={acc:'+JSON.stringify(acc.username||'')+',fecha:'+JSON.stringify(when)+'};try{window.showDirectoryPicker=undefined}catch(e){}'
+   +'window.MOVIL_LOGOUT=function(){try{Object.keys(localStorage).forEach(function(k){if(/msal|login\\.windows|'+CFG.clientId+'/i.test(k))localStorage.removeItem(k)})}catch(e){}location.href="https://login.microsoftonline.com/'+CFG.tenantId+'/oauth2/v2.0/logout?post_logout_redirect_uri="+encodeURIComponent('+JSON.stringify(base)+')};'
+   +'window.CP_DATA='+D.txt.replace(/<\//g,'<\\/').replace(/<!--/g,'<\\!--')+';<\/script>';
+  try{localStorage.removeItem('control-produccion-v2')}catch(e){}
+  h=h.replace(/<head([^>]*)>/i,function(x){return x+head});pr(1);
+  document.open();document.write(h);document.close()}
+ catch(e){if(e&&e.message==='redirigiendo')return;st(e&&e.message?e.message:String(e),true);$('go').disabled=false;$('go').textContent='Volver a intentarlo'}}
+$('go').onclick=function(){var a=app.getAllAccounts()[0];if(a)arrancar(a);else{st('Abriendo el inicio de sesión de Microsoft…');app.loginRedirect({scopes:CFG.scopes,prompt:'select_account'})}};
+(async function(){try{await app.initialize();var r=await app.handleRedirectPromise();var a=(r&&r.account)||app.getAllAccounts()[0];if(a){app.setActiveAccount(a);arrancar(a)}}catch(e){st('No se ha podido iniciar sesión: '+(e.errorMessage||e.message||e),true)}})();
+</script>
+</body></html>
