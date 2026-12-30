@@ -3780,6 +3780,38 @@ window.addEventListener('pagehide',function(){if(!(FS&&FS.rl))lsFlush()});window
 var ROI={t:0};['pointerdown','keydown','input','change'].forEach(function(ev){window.addEventListener(ev,function(){ROI.t=Date.now()},true)});
 /* Superadministrador (Ramiro): aprueba usuarios nuevos, decide quién es administrador y tiene los ajustes delicados */
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.suponly');if(!b||isSup())return;e.preventDefault();e.stopPropagation();alert('Solo el superadministrador puede usar esta opción.')},true);
+/* Pestañas personalizables por el superadministrador (nombre y orden) en todas las barras de pestañas de la aplicación.
+   Se guardan en S.tabcfg = { clave de la barra: { o:[ids en orden], n:{id: nombre} } } */
+function tbKey(tl){var sec=tl.closest('section[id]'),sid=sec?sec.id:'app',lab=tl.getAttribute('aria-label')||'';if(!lab){var all=[].slice.call((sec||document).querySelectorAll('[role="tablist"]'));lab='#'+all.indexOf(tl)}return sid+':'+lab}
+function tbTabs(tl){return[].filter.call(tl.children,function(e){return e.getAttribute&&e.getAttribute('role')==='tab'})}
+function tbId(b){if(b.dataset.tbid)return b.dataset.tbid;var a=[].filter.call(b.attributes,function(x){return/^data-/.test(x.name)&&!/^data-tb/.test(x.name)})[0];var id=a?a.name+'='+a.value:(b.id?'#'+b.id:'t:'+b.textContent.trim().slice(0,40));b.dataset.tbid=id;return id}
+function tbLbl(b){var sp=[].filter.call(b.children,function(e){return e.tagName==='SPAN'&&!e.className&&e.textContent.trim()})[0];if(sp)return{get:function(){return sp.textContent},set:function(v){sp.textContent=v}};
+ var tn=[].filter.call(b.childNodes,function(n){return n.nodeType===3&&n.nodeValue.trim()})[0];if(tn)return{get:function(){return tn.nodeValue.trim()},set:function(v){tn.nodeValue=v}};return{get:function(){return b.textContent.trim()},set:function(v){b.textContent=v}}}
+function tbOrig(b){if(b.dataset.tbo==null){b.dataset.tbo=tbLbl(b).get().trim()}return b.dataset.tbo}
+var TBAPPLY=false;
+function tbApply(root){if(TBAPPLY)return;TBAPPLY=true;try{var C=S.tabcfg||{},sup=isSup();[].forEach.call((root||document).querySelectorAll('[role="tablist"]'),function(tl){var T=tbTabs(tl);if(T.length<2)return;var k=tbKey(tl),c=C[k];
+  T.forEach(function(b){var o=tbOrig(b),id=tbId(b),nm=c&&c.n&&c.n[id]?c.n[id]:o,L=tbLbl(b);if(L.get().trim()!==nm)L.set(nm)});
+  if(c&&c.o&&c.o.length){var cur=T.map(tbId),want=T.slice().sort(function(a,b){var ia=c.o.indexOf(tbId(a)),ib=c.o.indexOf(tbId(b));if(ia<0)ia=999+cur.indexOf(tbId(a));if(ib<0)ib=999+cur.indexOf(tbId(b));return ia-ib});
+   if(want.map(tbId).join('|')!==cur.join('|')){var anchor=document.createComment('tb');tl.insertBefore(anchor,T[0]);want.forEach(function(b){tl.insertBefore(b,anchor)});anchor.remove()}}
+  var ed=tl.querySelector(':scope > .tbed');if(sup&&!ed){ed=document.createElement('button');ed.type='button';ed.className='tbed suponly';ed.title='Cambiar el nombre y el orden de estas pestañas (superadministrador)';ed.setAttribute('aria-label','Organizar las pestañas');ed.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';tl.appendChild(ed)}else if(!sup&&ed)ed.remove()})}catch(e){}finally{TBAPPLY=false}}
+(function(){var pend=0;var mo=new MutationObserver(function(){if(TBAPPLY||pend)return;pend=requestAnimationFrame(function(){pend=0;tbApply()})});mo.observe(document.body,{childList:true,subtree:true});setTimeout(tbApply,800)})();
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.tbed');if(!b)return;e.preventDefault();e.stopPropagation();if(!isSup())return;tbEdit(b.parentNode)},true);
+function tbEdit(tl){var old=$('tbdlg');if(old)old.remove();var k=tbKey(tl),T=tbTabs(tl),c=(S.tabcfg||{})[k]||{},rows=T.map(function(b){return{id:tbId(b),o:tbOrig(b),n:(c.n&&c.n[tbId(b)])||''}});
+ var w=document.createElement('div');w.id='tbdlg';w.className='prvm';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Organizar pestañas');
+ var draw=function(){w.innerHTML='<div class="prvb tbdb"><h3 style="margin:0 0 4px">Organizar pestañas</h3><p class="small" style="margin:0 0 12px">«'+esc(tl.getAttribute('aria-label')||k)+'». Cambia el nombre que verán todos y el orden (arrastra o usa las flechas). Deja el nombre vacío para usar el original.</p><ol class="tbl">'
+  +rows.map(function(r,i){return'<li draggable="true" data-i="'+i+'"><span class="tbh" aria-hidden="true">⋮⋮</span><input data-n="'+i+'" value="'+esc(r.n)+'" placeholder="'+esc(r.o)+'" aria-label="Nombre de la pestaña '+esc(r.o)+'"><span class="small tbo">'+(r.n&&r.n!==r.o?'original: '+esc(r.o):'')+'</span><button type="button" class="btn sm g2" data-up="'+i+'"'+(i?'':' disabled')+' aria-label="Subir">↑</button><button type="button" class="btn sm g2" data-dn="'+i+'"'+(i<rows.length-1?'':' disabled')+' aria-label="Bajar">↓</button></li>'}).join('')
+  +'</ol><div class="bar" style="margin-top:14px;justify-content:space-between"><button type="button" class="btn g2" data-tbr>Restablecer original</button><span><button type="button" class="btn g2" data-tbx>Cancelar</button> <button type="button" class="btn" data-tbs>Guardar</button></span></div></div>'};
+ draw();document.body.appendChild(w);
+ var sync=function(){[].forEach.call(w.querySelectorAll('[data-n]'),function(x){rows[+x.getAttribute('data-n')].n=x.value.trim()})};
+ var dragI=null;w.addEventListener('dragstart',function(e){var li=e.target.closest&&e.target.closest('li[data-i]');if(!li)return;sync();dragI=+li.getAttribute('data-i');try{e.dataTransfer.setData('text/plain',String(dragI))}catch(x){}});
+ w.addEventListener('dragover',function(e){if(dragI!=null&&e.target.closest&&e.target.closest('li[data-i]'))e.preventDefault()});
+ w.addEventListener('drop',function(e){var li=e.target.closest&&e.target.closest('li[data-i]');if(!li||dragI==null)return;e.preventDefault();var to=+li.getAttribute('data-i'),r=rows.splice(dragI,1)[0];rows.splice(to,0,r);dragI=null;draw()});
+ w.addEventListener('click',function(e){var t=e.target;if(t===w||t.closest('[data-tbx]')){w.remove();return}
+  var up=t.closest('[data-up]'),dn=t.closest('[data-dn]');if(up||dn){sync();var i=+(up||dn).getAttribute(up?'data-up':'data-dn'),j=up?i-1:i+1;var r=rows[i];rows[i]=rows[j];rows[j]=r;draw();return}
+  if(t.closest('[data-tbr]')){if(!confirm('¿Volver a los nombres y el orden originales de estas pestañas?'))return;S.tabcfg=S.tabcfg||{};delete S.tabcfg[k];save();w.remove();tbReset(tl);tbApply();return}
+  if(t.closest('[data-tbs]')){sync();var n={};rows.forEach(function(r){if(r.n&&r.n!==r.o)n[r.id]=r.n});S.tabcfg=S.tabcfg||{};S.tabcfg[k]={o:rows.map(function(r){return r.id}),n:n,by:CU.name,ts:Date.now()};save();w.remove();tbApply()}});
+ w.addEventListener('keydown',function(e){if(e.key==='Escape')w.remove()});setTimeout(function(){var i=w.querySelector('input');if(i)i.focus()},30)}
+function tbReset(tl){var T=tbTabs(tl);T.forEach(function(b){tbLbl(b).set(tbOrig(b))})}
 function isSup(){return!!(CU&&CU.admin&&CU.sup)}
 function supCount(){return(S.users||[]).filter(function(u){return u.sup}).length}
 function supMigrate(){try{if(supCount()||!CU||!CU.admin)return;if(String(CU.user||'').toLowerCase()==='__MAIL:3__'){var u=S.users.filter(function(x){return x.id===CU.id})[0];if(u){u.sup=true;CU.sup=true;save()}}}catch(e){}}
@@ -7486,7 +7518,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 function prHere2(){var hb=$('prhere');if(!hb||hb.hidden)return;var here=prUniq((PR.others||[]).filter(function(o){return o.p===PR.page}));var sp=hb.querySelector('span');if(!sp)return;
  sp.innerHTML=here.map(function(o){return'<b>'+esc(String(o.n).split(' ')[0])+'</b>'+(o.f&&o.fl&&!o.h?' <em>✎ '+(o.p==='ord'&&o.rl?'Línea '+o.rl+' · ':'')+esc(o.fl)+(o.fv?': «'+esc(o.fv)+'»':'')+'</em>':'')}).join(' · ')+(here.length===1?' también está aquí':' también están aquí')}
 /* ===== Versión de la aplicación: cuando se publica una nueva en la carpeta, los equipos se actualizan solos (los lotes a medio rellenar se guardan en el equipo y no se pierden) ===== */
-var APPV='2026-12-30-1955',APU={lm:0,t:null,n:0};
+var APPV='2026-12-30-2010',APU={lm:0,t:null,n:0};
 async function appvCheck(){try{if(!(FS&&FS.on&&FS.h))return;var fh=await FS.h.getFileHandle('APP_GESTION_PLANTA.html'),f=await fh.getFile();if(APU.lm&&f.lastModified===APU.lm)return;APU.lm=f.lastModified;
  var t=await f.text(),m=t.match(/var APPV='([^']+)'/);if(!m||m[1]===APPV||m[1]==='__APPV__')return;appvGo(m[1])}catch(e){}}
 function appvBack(){try{goSave()}catch(e){}try{if(!CU)return;var t=null;Object.keys(TT).forEach(function(k){var e=$(k);if(e&&!e.hidden)t=k});var m=document.querySelector('.app>main');sessionStorage.setItem('cp-back',JSON.stringify({u:CU.id,t:t,ts:Date.now(),y:m?m.scrollTop:0,wy:window.scrollY}))}catch(e){}}
@@ -12318,6 +12350,9 @@ html label:has(>input[type=checkbox]:checked:not(.pedsw)),html label:has(>input[
 #rep .rplc{--gc:var(--c)}#rep .rplc.urg{--gc:var(--red);border-left:0!important}
 #rep .rplsub{margin:10px 0 2px;font-size:12px;font-weight:700;color:var(--mute);display:flex;align-items:center;gap:6px}#rep .rplsub span{min-width:20px;height:18px;padding:0 6px;border-radius:9px;display:inline-grid;place-items:center;font-size:11px;background:color-mix(in srgb,var(--teal) 25%,transparent);color:var(--ink)}
 @media (prefers-reduced-motion:reduce){#tsk .tkc:hover,.tkpdk:hover,#rep .rplc:hover{transform:none}}
+
+.tbed{appearance:none;border:1px dashed color-mix(in srgb,var(--purple) 60%,transparent);background:color-mix(in srgb,var(--purple) 10%,transparent);color:var(--purple);border-radius:10px;min-width:32px;height:32px;padding:0 8px;display:inline-grid;place-items:center;cursor:pointer;align-self:center;margin-left:6px;flex:none}.tbed svg{width:15px;height:15px}.tbed:hover{background:color-mix(in srgb,var(--purple) 22%,transparent)}
+.tbdb{max-width:620px;width:min(620px,94vw)}.tbl{list-style:none;margin:0;padding:0;display:grid;gap:6px}.tbl li{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,transparent)}.tbl li .tbh{cursor:grab;opacity:.6;letter-spacing:-2px}.tbl li .tbo{white-space:nowrap}.tbl input{padding:7px 10px}
 </style>
 <!-- ===== Modo móvil (solo consulta): solo actúa cuando la app se abre desde la web del móvil ===== -->
 <style>
