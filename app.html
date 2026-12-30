@@ -5057,7 +5057,7 @@ async function xlRoot(d){var de=/ENVASE/.test(nz(d.name))?d:await xlSub(d,/ENVAS
 async function xlFirst(f){var o=await xlSheets(new Uint8Array(await f.arrayBuffer()),null),k=Object.keys(o);for(var i=0;i<k.length;i++)if(xlHdr(o[k[i]],'MATERIAL')>-1)return o[k[i]];return null}
 /* ===== SAP automático: listado de LX02 lanzado en fondo (job de SAP → correo → Power Automate) que llega a la carpeta
    «SAP - Automatico» de la carpeta de datos. Si es más nuevo que la exportación de REGISTRO STOCK SAP, se usa este.
-   Envase = tipos E02 y LT0 (como la consulta STOCK SAP ENVASE); hoja = tipo E01 (si el listado no lo trae, se mantiene la hoja anterior) ===== */
+   Hoja = materiales cuya descripción empieza por «HJ» (estén en el tipo que estén); envase = el resto, de los tipos E02 y LT0. Si el listado no trae hoja, se mantiene la hoja anterior ===== */
 var SAPAUTO='SAP - Automatico';
 async function sapReadTxt(f){var b=new Uint8Array(await f.arrayBuffer()),t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){t=new TextDecoder('windows-1252').decode(b)}
  if(/<(html|pre|table|body)[\s>]/i.test(t)){t=t.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(tr|p|div|pre)>/gi,'\n').replace(/<\/t[dh]>/gi,'|').replace(/<t[dh][^>]*>/gi,'').replace(/<tr[^>]*>/gi,'|').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n)}).replace(/&amp;/g,'&')}
@@ -5080,7 +5080,7 @@ async function xlGetFile0(k){var s=XSRC[k];
  s.st='none';s.msg='';return null}
 async function xlApply(k,f,man){var s=XSRC[k],key=f.name+'|'+f.lastModified+'|'+f.size,i=(XL.p||{})[k]||{};
  if(!man&&i.key===key)return false;
- if(f.spool){var R=sapSpoolRows(await sapReadTxt(f.f));if(!R)throw xlErr('«'+f.name+'» no parece un listado de LX02 (no encuentro la cabecera Material · Tp. · Stock disp.).');var a2=xlStock(R,XALM),b2=xlStock(R,['E01']);if(!a2||!a2.length)throw xlErr('«'+f.name+'» no trae stock de los tipos E02 / LT0.');XL.se=a2;if(b2&&b2.length)XL.sh=b2;XL.p=XL.p||{};XL.p[k]={name:f.name,mod:f.lastModified,size:f.size,ts:Date.now(),key:key,auto:1,fe:f.name,fh:b2&&b2.length?f.name:((XL.p[k]||{}).fh||''),me:f.lastModified,mh:b2&&b2.length?f.lastModified:((XL.p[k]||{}).mh||0)};return true}
+ if(f.spool){var R=sapSpoolRows(await sapReadTxt(f.f));if(!R)throw xlErr('«'+f.name+'» no parece un listado de LX02 (no encuentro la cabecera Material · Tp. · Stock disp.).');var iDs=R[0].indexOf('Descripcion material'),isH=function(r){return/^\s*HJ\b/i.test(String(r[iDs]||''))},Re=[R[0]].concat(R.slice(1).filter(function(r){return!isH(r)})),Rh=[R[0]].concat(R.slice(1).filter(isH)),a2=xlStock(Re,XALM),b2=Rh.length>1?xlStock(Rh):[];if(!a2||!a2.length)throw xlErr('«'+f.name+'» no trae stock de envase de los tipos E02 / LT0.');XL.se=a2;if(b2&&b2.length)XL.sh=b2;XL.p=XL.p||{};XL.p[k]={name:f.name,mod:f.lastModified,size:f.size,ts:Date.now(),key:key,auto:1,fe:f.name,fh:b2&&b2.length?f.name:((XL.p[k]||{}).fh||''),me:f.lastModified,mh:b2&&b2.length?f.lastModified:((XL.p[k]||{}).mh||0)};return true}
  if(f.root){var re=await xlFirst(f.fe),rh=await xlFirst(f.fh),a1=re&&xlStock(re,XALM),b1=rh&&xlStock(rh);
   if(!a1)throw xlErr('«'+f.fe.name+'» no tiene las columnas de la exportación de SAP (Material, Stock disponible…).');if(!b1)throw xlErr('«'+f.fh.name+'» no tiene las columnas de la exportación de SAP (Material, Stock disponible…).');
   XL.se=a1;XL.sh=b1;XL.p=XL.p||{};XL.p[k]={name:f.name,mod:f.lastModified,size:f.size,ts:Date.now(),key:key,dir:f.dir,fe:f.fe.name,fh:f.fh.name,me:f.fe.lastModified,mh:f.fh.lastModified};return true}
@@ -7582,7 +7582,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 function prHere2(){var hb=$('prhere');if(!hb||hb.hidden)return;var here=prUniq((PR.others||[]).filter(function(o){return o.p===PR.page}));var sp=hb.querySelector('span');if(!sp)return;
  sp.innerHTML=here.map(function(o){return'<b>'+esc(String(o.n).split(' ')[0])+'</b>'+(o.f&&o.fl&&!o.h?' <em>✎ '+(o.p==='ord'&&o.rl?'Línea '+o.rl+' · ':'')+esc(o.fl)+(o.fv?': «'+esc(o.fv)+'»':'')+'</em>':'')}).join(' · ')+(here.length===1?' también está aquí':' también están aquí')}
 /* ===== Versión de la aplicación: cuando se publica una nueva en la carpeta, los equipos se actualizan solos (los lotes a medio rellenar se guardan en el equipo y no se pierden) ===== */
-var APPV='2026-12-30-2350',APU={lm:0,t:null,n:0};
+var APPV='2026-12-30-2355',APU={lm:0,t:null,n:0};
 async function appvCheck(){try{if(!(FS&&FS.on&&FS.h))return;var fh=await FS.h.getFileHandle('APP_GESTION_PLANTA.html'),f=await fh.getFile();if(APU.lm&&f.lastModified===APU.lm)return;APU.lm=f.lastModified;
  var t=await f.text(),m=t.match(/var APPV='([^']+)'/);if(!m||m[1]===APPV||m[1]==='__APPV__')return;appvGo(m[1])}catch(e){}}
 function appvBack(){try{goSave()}catch(e){}try{if(!CU)return;var t=null;Object.keys(TT).forEach(function(k){var e=$(k);if(e&&!e.hidden)t=k});var m=document.querySelector('.app>main');sessionStorage.setItem('cp-back',JSON.stringify({u:CU.id,t:t,ts:Date.now(),y:m?m.scrollTop:0,wy:window.scrollY}))}catch(e){}}
