@@ -45,13 +45,13 @@ function cget(db,k){return new Promise(function(res){if(!db)return res(null);try
 function cput(db,k,v){return new Promise(function(res){if(!db)return res();try{var t=db.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=res;t.onerror=res}catch(e){res()}})}
 async function tok(acc){try{return(await app.acquireTokenSilent({scopes:CFG.scopes,account:acc})).accessToken}catch(e){await app.acquireTokenRedirect({scopes:CFG.scopes,account:acc});throw new Error('redirigiendo')}}
 async function leer(t,path,db){var u='https://graph.microsoft.com/v1.0/drives/'+CFG.driveId+'/root:/'+path.split('/').map(encodeURIComponent).join('/')+'?$select=id,eTag,size,lastModifiedDateTime,@microsoft.graph.downloadUrl';
- var r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===404)throw new Error('No encuentro «'+path+'» en SharePoint.');if(r.status===401||r.status===403)throw new Error('Tu cuenta no tiene permiso para leer la carpeta de la app en SharePoint.');if(!r.ok)throw new Error('SharePoint respondió '+r.status);
+ var r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===404)throw new Error('No encuentro «'+path+'» en SharePoint.');if(r.status===401||r.status===403)throw new Error('Tu cuenta no tiene permiso para leer la carpeta de la aplicación en SharePoint.');if(!r.ok)throw new Error('SharePoint respondió '+r.status);
  var m=await r.json(),c=await cget(db,path);if(c&&c.eTag===m.eTag)return{txt:c.txt,m:m};
  var d=await fetch(m['@microsoft.graph.downloadUrl']);if(!d.ok)throw new Error('No se ha podido descargar «'+path+'»');var txt=await d.text();await cput(db,path,{eTag:m.eTag,txt:txt});return{txt:txt,m:m}}
 async function arrancar(acc){$('go').disabled=true;st('Conectando con SharePoint…');pr(.1);
  try{var t=await tok(acc),db=await idb();
   st('Leyendo los datos de la fábrica…');pr(.25);var D=await leer(t,CFG.datos,db);pr(.6);
-  st('Preparando la app…');var Sm=await leer(t,CFG.semillas,db);pr(.75);
+  st('Preparando la aplicación…');var Sm=await leer(t,CFG.semillas,db);pr(.75);
   var h=await (await fetch('app.html',{cache:'no-cache'})).text();pr(.9);
   var sem=JSON.parse(Sm.txt);Object.keys(sem).forEach(function(k){h=h.split(k).join(sem[k])});
   JSON.parse(D.txt);
