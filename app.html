@@ -5070,8 +5070,8 @@ function sapSpoolRows(t){var L=String(t||'').split(/\r?\n/),hi=-1,H=null,M={'MAT
  return rows.length>1?rows:null}
 async function sapAutoNewest(){if(!FS.h)return null;var d;try{if(!await fsPerm(FS.h,false))return null;d=await FS.h.getDirectoryHandle(SAPAUTO)}catch(e){return null}
  var best=null,all=[];try{for await(var e of d.values()){if(e.kind!=='file'||/^~\$/.test(e.name)||!/\.(txt|htm|html)$/i.test(e.name))continue;var f=await e.getFile();all.push(f);if(!best||f.lastModified>best.lastModified)best=f}}catch(e){}
- /* Limpieza: llega un listado cada hora; se guardan los 72 más recientes (3 días) y se quitan los demás */
- if(all.length>72&&!roOn()){try{if(await d.queryPermission({mode:'readwrite'})==='granted'){all.sort(function(x,y){return y.lastModified-x.lastModified});for(var i=72;i<all.length;i++){try{await d.removeEntry(all[i].name)}catch(x){}}}}catch(x){}}
+ /* Limpieza: llega un listado cada 20 minutos; se guardan los 216 más recientes (3 días) y se quitan los demás */
+ if(all.length>216&&!roOn()){try{if(await d.queryPermission({mode:'readwrite'})==='granted'){all.sort(function(x,y){return y.lastModified-x.lastModified});for(var i=216;i<all.length;i++){try{await d.removeEntry(all[i].name)}catch(x){}}}}catch(x){}}
  return best}
 async function xlGetFile(k){var r=await xlGetFile0(k);if(k!=='stk')return r;var a=null;try{a=await sapAutoNewest()}catch(e){}
  if(a&&(!r||a.lastModified>(r.lastModified||0))){var s=XSRC.stk;s.st='ok';s.msg='Listado automático de SAP (LX02) · '+a.name;return{spool:1,f:a,name:a.name,lastModified:a.lastModified,size:a.size}}return r}
@@ -7585,7 +7585,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 function prHere2(){var hb=$('prhere');if(!hb||hb.hidden)return;var here=prUniq((PR.others||[]).filter(function(o){return o.p===PR.page}));var sp=hb.querySelector('span');if(!sp)return;
  sp.innerHTML=here.map(function(o){return'<b>'+esc(String(o.n).split(' ')[0])+'</b>'+(o.f&&o.fl&&!o.h?' <em>✎ '+(o.p==='ord'&&o.rl?'Línea '+o.rl+' · ':'')+esc(o.fl)+(o.fv?': «'+esc(o.fv)+'»':'')+'</em>':'')}).join(' · ')+(here.length===1?' también está aquí':' también están aquí')}
 /* ===== Versión de la aplicación: cuando se publica una nueva en la carpeta, los equipos se actualizan solos (los lotes a medio rellenar se guardan en el equipo y no se pierden) ===== */
-var APPV='2026-12-31-0030',APU={lm:0,t:null,n:0};
+var APPV='2026-12-31-0045',APU={lm:0,t:null,n:0};
 async function appvCheck(){try{if(!(FS&&FS.on&&FS.h))return;var fh=await FS.h.getFileHandle('APP_GESTION_PLANTA.html'),f=await fh.getFile();if(APU.lm&&f.lastModified===APU.lm)return;APU.lm=f.lastModified;
  var t=await f.text(),m=t.match(/var APPV='([^']+)'/);if(!m||m[1]===APPV||m[1]==='__APPV__')return;appvGo(m[1])}catch(e){}}
 function appvBack(){try{goSave()}catch(e){}try{if(!CU)return;var t=null;Object.keys(TT).forEach(function(k){var e=$(k);if(e&&!e.hidden)t=k});var m=document.querySelector('.app>main');sessionStorage.setItem('cp-back',JSON.stringify({u:CU.id,t:t,ts:Date.now(),y:m?m.scrollTop:0,wy:window.scrollY}))}catch(e){}}
