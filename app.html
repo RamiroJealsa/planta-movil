@@ -7242,7 +7242,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 function prHere2(){var hb=$('prhere');if(!hb||hb.hidden)return;var here=prUniq((PR.others||[]).filter(function(o){return o.p===PR.page}));var sp=hb.querySelector('span');if(!sp)return;
  sp.innerHTML=here.map(function(o){return'<b>'+esc(String(o.n).split(' ')[0])+'</b>'+(o.f&&o.fl&&!o.h?' <em>✎ '+(o.p==='ord'&&o.rl?'Línea '+o.rl+' · ':'')+esc(o.fl)+(o.fv?': «'+esc(o.fv)+'»':'')+'</em>':'')}).join(' · ')+(here.length===1?' también está aquí':' también están aquí')}
 /* ===== Versión de la app: cuando se publica una nueva en la carpeta, los equipos se actualizan solos (los lotes a medio rellenar se guardan en el equipo y no se pierden) ===== */
-var APPV='2026-12-30-0940',APU={lm:0,t:null,n:0};
+var APPV='2026-12-30-1055',APU={lm:0,t:null,n:0};
 async function appvCheck(){try{if(!(FS&&FS.on&&FS.h))return;var fh=await FS.h.getFileHandle('APP_GESTION_PLANTA.html'),f=await fh.getFile();if(APU.lm&&f.lastModified===APU.lm)return;APU.lm=f.lastModified;
  var t=await f.text(),m=t.match(/var APPV='([^']+)'/);if(!m||m[1]===APPV||m[1]==='__APPV__')return;appvGo(m[1])}catch(e){}}
 function appvBack(){try{goSave()}catch(e){}try{if(!CU)return;var t=null;Object.keys(TT).forEach(function(k){var e=$(k);if(e&&!e.hidden)t=k});var m=document.querySelector('.app>main');sessionStorage.setItem('cp-back',JSON.stringify({u:CU.id,t:t,ts:Date.now(),y:m?m.scrollTop:0,wy:window.scrollY}))}catch(e){}}
@@ -9866,7 +9866,7 @@ function dbLine(ms,W0,H0){var n=ms.length,W=Math.max(320,W0||640),pl=86,pr=16,pt
 function dbTk(v,st){var d=st>=1&&Math.abs(st-Math.round(st))<1e-9?0:st>=0.1?(Math.abs(st*10-Math.round(st*10))<1e-9?1:2):2;return v.toFixed(d).replace('.',',')+'%'}
 /* Mini gráfico de tendencia dentro de un indicador */
 function dbSpark(v,cls){var W=140,H=34,n=v.length,mx=0,mn=1e9;v.forEach(function(x){if(x!=null){mx=Math.max(mx,x);mn=Math.min(mn,x)}});if(mx===mn){mx+=.5;mn-=.5}
- var P=v.map(function(x,i){return x==null?null:[i*(W-4)/(n-1)+2,H-3-(x-mn)/(mx-mn)*(H-8)]}).filter(Boolean),d=dbSmooth(P);
+ var P=v.map(function(x,i){return x==null?null:[i*(W-4)/(n-1)+2,H-3-(x-mn)/(mx-mn)*(H-8)]}).filter(Boolean);if(P.length<2)return'';var d=dbSmooth(P);
  return'<svg class="dbspk '+cls+'" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'L'+P[P.length-1][0]+' '+H+'L'+P[0][0]+' '+H+'Z" class="a"/><path d="'+d+'" class="l"/><circle cx="'+P[P.length-1][0]+'" cy="'+P[P.length-1][1]+'" r="3"/></svg>'}
 /* Curva suave que pasa por todos los puntos (Catmull-Rom) */
 function dbSmooth(P){if(!P.length)return'';var d='M'+P[0][0].toFixed(1)+' '+P[0][1].toFixed(1);for(var i=0;i<P.length-1;i++){var p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2,t=.18;
